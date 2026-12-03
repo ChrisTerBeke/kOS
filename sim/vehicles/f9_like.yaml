@@ -1,0 +1,42 @@
+name: f9_like
+launch:
+  latitude_deg: -0.0972
+  longitude_deg: -74.5577
+  altitude_m: 71.0
+drag:
+  reference_area_m2: 10.0
+  cd: 0.25
+attitude:
+  max_rate_deg_s: 20.0
+  lag_gain: 3.0
+stages:
+  - name: first
+    dry_mass_kg: 22000
+    fuel_mass_kg: 380000
+    engines:
+      - name: merlin_cluster
+        thrust_asl_n: 7600000
+        thrust_vac_n: 8227000
+        isp_asl: 282
+        isp_vac: 311
+    modules:
+      - type: LaunchClamp
+        name: clamp_a
+      - type: LaunchClamp
+        name: clamp_b
+      - type: LaunchClamp
+        name: clamp_c
+      - type: LaunchClamp
+        name: clamp_d
+  - name: second
+    dry_mass_kg: 4000
+    fuel_mass_kg: 110000
+    engines:
+      - name: merlin_vac
+        thrust_asl_n: 800000
+        thrust_vac_n: 934000
+        isp_asl: 290
+        isp_vac: 348
+    modules:
+      - type: ModuleProceduralFairing
+        name: fairing
