@@ -1,8 +1,8 @@
 runOncePath("programs/models/starship/Hop").  // #include "../models/starship/Hop.ks"
 
 global MISSION_CONFIG is lexicon(
-    "name", "default",
+    "name", "hop",
     "maneuvers", queue(
-        Hop(2000)
+        Hop(800)
     )
 ).

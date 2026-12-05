@@ -33,6 +33,11 @@ class Direction:
 class GeoCoordinates:
     lat: float
     lng: float
+    terrain_height: float = 0.0
+
+    @property
+    def terrainHeight(self) -> float:  # noqa: N802
+        return self.terrain_height
 
 
 @dataclass
@@ -86,6 +91,18 @@ class ModuleProxy:
 
     def doEvent(self, name: str) -> None:  # noqa: N802
         self.do_event(name)
+
+    def set_field(self, name: str, value: Any) -> None:
+        self._module.set_field(name, value)
+
+    def setField(self, name: str, value: Any) -> None:  # noqa: N802
+        self.set_field(name, value)
+
+    def get_field(self, name: str) -> Any:
+        return self._module.get_field(name)
+
+    def getField(self, name: str) -> Any:  # noqa: N802
+        return self.get_field(name)
 
 
 @dataclass
@@ -196,15 +213,31 @@ class ShipProxy:
 
     @property
     def geoposition(self) -> GeoCoordinates:
-        return GeoCoordinates(self._host.vehicle.latitude_deg, self._host.vehicle.longitude_deg)
+        return GeoCoordinates(
+            self._host.vehicle.latitude_deg,
+            self._host.vehicle.longitude_deg,
+            terrain_height=self._host.vehicle.pad_altitude_m,
+        )
 
     @property
     def geoPosition(self) -> GeoCoordinates:  # noqa: N802
         return self.geoposition
 
     @property
+    def status(self) -> str:
+        if self._host.vehicle.clamps_held:
+            return "PRELAUNCH"
+        if self.altitude - self._host.vehicle.pad_altitude_m <= 2.0 and abs(self.verticalspeed) < 1.0:
+            return "LANDED"
+        return "FLYING"
+
+    @property
     def facing(self) -> Direction:
-        return Direction(vector=self._host.physics.state.facing)
+        facing = self._host.physics.state.facing
+        # Approximate pitch from angle to local up for scripts that read facing:pitch.
+        up = self._host.physics.state.position.normalized()
+        pitch = 90.0 - facing.angle_degrees(up)
+        return Direction(vector=facing, pitch=pitch)
 
     @property
     def prograde(self) -> Direction:
@@ -384,12 +417,22 @@ class SimHost:
 
     def _apply_steering(self, steering: Any) -> None:
         vec = None
-        if isinstance(steering, Direction):
-            vec = steering.vector
+        if isinstance(steering, Direction) or hasattr(steering, "vector"):
+            raw = steering.vector if not isinstance(steering, Vec3) else steering
+            vec = raw
+            # ``up + R(pitch, yaw, roll)`` keeps the up vector but encodes tilt in
+            # pitch/yaw. Rebuild a local-frame look vector when that pattern is used.
+            pitch = float(getattr(steering, "pitch", 90.0))
+            yaw = float(getattr(steering, "yaw", 0.0))
+            up = self.physics.state.position.normalized()
+            try:
+                candidate = Vec3(float(raw.x), float(raw.y), float(raw.z)).normalized()
+            except Exception:
+                candidate = up
+            if candidate.dot(up) > 0.99 and abs(pitch - 90.0) > 1.0:
+                vec = heading_direction(yaw, pitch, position=self.physics.state.position)
         elif isinstance(steering, Vec3):
             vec = steering
-        elif hasattr(steering, "vector"):
-            vec = steering.vector
         elif hasattr(steering, "x") and hasattr(steering, "y") and hasattr(steering, "z"):
             vec = steering
         if vec is None:

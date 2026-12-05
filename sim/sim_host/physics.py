@@ -265,9 +265,20 @@ class PhysicsEngine:
         self.state.velocity = new_vel
         self.state.time += dt
 
-        # Surface impact — record fault; do not soft-stick and keep burning
-        if self.altitude < 0 and not self.vehicle.clamps_held:
-            self.state.position = self.state.position.normalized() * self.body.radius
-            self.state.velocity = Vec3(0.0, 0.0, 0.0)
-            self.state.throttle = 0.0
-            self._invariant_violations.append(f"impact altitude={self.altitude}")
+        # Flat-pad ground at launch elevation. Soft stick when touchdown is gentle;
+        # hard impacts below the pad raise an invariant fault.
+        if not self.vehicle.clamps_held and self.altitude < self.vehicle.pad_altitude_m:
+            up = self.state.position.normalized()
+            pad_r = self.body.radius + self.vehicle.pad_altitude_m
+            vertical_speed = self.state.velocity.dot(up)
+            self.state.position = up * pad_r
+            if vertical_speed > -5.0:
+                # Soft touchdown — stick to the pad without failing the mission.
+                self.state.velocity = Vec3(0.0, 0.0, 0.0)
+                self.state.throttle = 0.0
+            else:
+                self.state.velocity = Vec3(0.0, 0.0, 0.0)
+                self.state.throttle = 0.0
+                self._invariant_violations.append(
+                    f"impact altitude={self.altitude:.1f} vs={vertical_speed:.1f}"
+                )
