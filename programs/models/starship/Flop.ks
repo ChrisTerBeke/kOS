@@ -21,16 +21,16 @@ function Flop {
             return false.
         }
         local height_above_ground is ship:altitude - ship:geoPosition:terrainHeight.
+        // Hand off early if we are already in the landing corridor.
         if height_above_ground < 500 {
             return true.
         }
-        if ship:verticalspeed < 0 {
+        // Prefer completing on a real belly-flop attitude. Allow enough hold
+        // time for limited-rate attitude dynamics (~30 deg/s) to reach ~55°.
+        if vang(ship:facing:vector, ship:up:vector) > 55 {
             return true.
         }
-        if time:seconds - flop_started_at > 2 {
-            return true.
-        }
-        return vang(ship:facing:vector, ship:up:vector) > 55.
+        return time:seconds - flop_started_at > 4.
     }
 
     function update {
