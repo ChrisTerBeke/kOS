@@ -358,6 +358,8 @@ class SimHost:
         self._ship = ShipProxy(self)
         self.invariant_log: list[str] = []
         self.quiet = quiet
+        self._max_tip_from_up_deg = 0.0
+        self._max_tip_above_1km_deg = 0.0
 
     def print(self, *args: Any, **kwargs: Any) -> None:  # noqa: A003
         if not self.quiet:
@@ -410,10 +412,22 @@ class SimHost:
             steering = self._steering_evaluator()
             self._apply_steering(steering)
         self.physics.advance(dt)
+        tip = self.tip_from_up_deg
+        if tip > self._max_tip_from_up_deg:
+            self._max_tip_from_up_deg = tip
+        # Peak tip after the hop_flop Flop gate altitude (ignores pad spikes).
+        if self.physics.altitude > 1000.0 and tip > self._max_tip_above_1km_deg:
+            self._max_tip_above_1km_deg = tip
         violations = self.physics.consume_violations()
         if violations:
             self.invariant_log.extend(violations)
             raise SimFault(f"physics fault: {violations}")
+
+    @property
+    def tip_from_up_deg(self) -> float:
+        """Angle between ship facing and local up (0 = engines down / nose up)."""
+        up = self.physics.state.position.normalized()
+        return self.physics.state.facing.angle_degrees(up)
 
     def _apply_steering(self, steering: Any) -> None:
         vec = None
@@ -557,6 +571,7 @@ class SimHost:
 
     def snapshot(self) -> dict[str, Any]:
         o = self.physics.orbit()
+        tip = self.tip_from_up_deg
         return {
             "time": self.time_seconds,
             "altitude": self.physics.altitude,
@@ -565,6 +580,9 @@ class SimHost:
             "eccentricity": o.eccentricity,
             "inclination": o.inclination,
             "throttle": self.physics.state.throttle,
+            "tip_from_up_deg": tip,
+            "max_tip_from_up_deg": self._max_tip_from_up_deg,
+            "max_tip_above_1km_deg": self._max_tip_above_1km_deg,
             "vehicle": self.vehicle.to_dict(),
             "invariants": list(self.invariant_log),
         }

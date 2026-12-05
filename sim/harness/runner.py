@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,10 @@ from typing import Any
 from harness.assertions import assert_invariants, assert_orbit
 from kos_runtime.vm import VirtualMachine
 from sim_host.host import SimFault, SimHost
+
+# Match the mission main-loop ``wait 0.2`` cadence so short events (e.g. belly-flop)
+# show up in trajectory samples without relying only on host peak counters.
+DEFAULT_SAMPLE_INTERVAL_S = 0.2
 
 
 @dataclass
@@ -24,6 +29,7 @@ def run_mission(
     timeout_sim_s: float = 3600.0,
     inject_enter: bool = True,
     quiet: bool = True,
+    sample_interval_s: float = DEFAULT_SAMPLE_INTERVAL_S,
 ) -> MissionResult:
     """Boot archive and run ``start(mission_name)``.
 
@@ -35,8 +41,6 @@ def run_mission(
     vehicle_yaml = vehicle_yaml or (repo_root / "sim" / "vehicles" / "f9_like.yaml")
     work = repo_root / "sim" / ".work" / mission_name
     if work.exists():
-        import shutil
-
         shutil.rmtree(work)
     work.mkdir(parents=True, exist_ok=True)
 
@@ -48,15 +52,18 @@ def run_mission(
     # Soft wall: stop advancing once host clock exceeds timeout.
     max_time = host.time_seconds + timeout_sim_s
     original_advance = host.advance
+    next_sample_at = host.time_seconds
 
     def guarded_advance(dt: float) -> None:
+        nonlocal next_sample_at
         if host.time_seconds >= max_time:
             raise TimeoutError(f"sim timeout at t={host.time_seconds:.1f}s")
         original_advance(dt)
-        if int(host.time_seconds) % 30 == 0:
-            snap = host.snapshot()
-            if not samples or samples[-1].get("time") != snap.get("time"):
-                samples.append(snap)
+        if host.time_seconds + 1e-9 >= next_sample_at:
+            samples.append(host.snapshot())
+            # Keep cadence even if a single wait jumps past several intervals.
+            while next_sample_at <= host.time_seconds + 1e-9:
+                next_sample_at += sample_interval_s
 
     host.advance = guarded_advance  # type: ignore[method-assign]
 
