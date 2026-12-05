@@ -30,12 +30,21 @@ def test_hop_flop_tilts_for_belly_flop():
         quiet=True,
     )
     assert result.error is None, result.error
-    # Host tracks peak tip only while altitude > 1 km so pad/liftoff spikes
-    # cannot satisfy the belly-flop assertion (sparse 30s samples also miss it).
+    # Host peak ignores pad spikes; dense samples should also catch the flop.
     max_tip = result.snapshot.get("max_tip_above_1km_deg", 0.0)
     assert max_tip > 55, (
         f"expected belly-flop tip > 55° above 1 km, got {max_tip}; "
         f"snapshot={result.snapshot}"
+    )
+    sampled_tips = [
+        s["tip_from_up_deg"]
+        for s in result.samples
+        if s.get("altitude", 0) > 1000 and "tip_from_up_deg" in s
+    ]
+    assert sampled_tips, f"expected samples above 1 km; count={len(result.samples)}"
+    assert max(sampled_tips) > 55, (
+        f"dense samples missed belly-flop tip above 1 km; "
+        f"max_sampled={max(sampled_tips)}; sample_count={len(result.samples)}"
     )
 
 
