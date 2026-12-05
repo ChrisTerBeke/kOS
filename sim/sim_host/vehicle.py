@@ -38,6 +38,7 @@ class ModuleSpec:
     name: str
     deployed: bool = False
     released: bool = False
+    fields: dict[str, Any] = field(default_factory=dict)
 
     def has_event(self, event: str) -> bool:
         if self.type == "LaunchClamp" and event == "release clamp":
@@ -51,6 +52,17 @@ class ModuleSpec:
             self.released = True
         elif self.type == "ModuleProceduralFairing" and event == "deploy":
             self.deployed = True
+
+    def set_field(self, name: str, value: Any) -> None:
+        self.fields[name] = value
+
+    def get_field(self, name: str) -> Any:
+        if name in self.fields:
+            return self.fields[name]
+        for key, value in self.fields.items():
+            if key.lower() == name.lower():
+                return value
+        return 0.0
 
 
 @dataclass

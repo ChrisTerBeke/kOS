@@ -15,6 +15,79 @@ from kos_runtime.values import (
 )
 
 
+class PidLoop:
+    """kOS pidLoop() — standard PID with optional output clamps."""
+
+    def __init__(
+        self,
+        kp: float,
+        ki: float,
+        kd: float,
+        min_output: float | None = None,
+        max_output: float | None = None,
+    ) -> None:
+        self.kp = float(kp)
+        self.ki = float(ki)
+        self.kd = float(kd)
+        self.setpoint = 0.0
+        self.minoutput = float("-inf") if min_output is None else float(min_output)
+        self.maxoutput = float("inf") if max_output is None else float(max_output)
+        self._integral = 0.0
+        self._last_error: float | None = None
+        self._last_time: float | None = None
+        self._last_output = 0.0
+
+    # CamelCase aliases used by KerboScript suffix sounding.
+    @property
+    def setPoint(self) -> float:  # noqa: N802
+        return self.setpoint
+
+    @setPoint.setter
+    def setPoint(self, value: float) -> None:  # noqa: N802
+        self.setpoint = float(value)
+
+    @property
+    def minOutput(self) -> float:  # noqa: N802
+        return self.minoutput
+
+    @minOutput.setter
+    def minOutput(self, value: float) -> None:  # noqa: N802
+        self.minoutput = float(value)
+
+    @property
+    def maxOutput(self) -> float:  # noqa: N802
+        return self.maxoutput
+
+    @maxOutput.setter
+    def maxOutput(self, value: float) -> None:  # noqa: N802
+        self.maxoutput = float(value)
+
+    def update(self, time_seconds: float, input_value: float) -> float:
+        t = float(time_seconds)
+        error = self.setpoint - float(input_value)
+        if self._last_time is None:
+            self._last_time = t
+            self._last_error = error
+            self._last_output = max(self.minoutput, min(self.maxoutput, self.kp * error))
+            return self._last_output
+
+        dt = max(1e-6, t - self._last_time)
+        self._integral += error * dt
+        derivative = (error - (self._last_error or 0.0)) / dt
+        raw = self.kp * error + self.ki * self._integral + self.kd * derivative
+        output = max(self.minoutput, min(self.maxoutput, raw))
+        self._last_time = t
+        self._last_error = error
+        self._last_output = output
+        return output
+
+    def reset(self) -> None:
+        self._integral = 0.0
+        self._last_error = None
+        self._last_time = None
+        self._last_output = 0.0
+
+
 def install_builtins(env: Environment, host: Any) -> None:
     def _deg_sin(x: float) -> float:
         return math.sin(math.radians(float(x)))
@@ -86,6 +159,15 @@ def install_builtins(env: Environment, host: Any) -> None:
 
     def _queue(*args: Any) -> KQueue:
         return KQueue(list(args))
+
+    def _pid_loop(
+        kp: float,
+        ki: float,
+        kd: float,
+        min_output: float | None = None,
+        max_output: float | None = None,
+    ) -> PidLoop:
+        return PidLoop(kp, ki, kd, min_output, max_output)
 
     def _hudtext(
         text: Any,
@@ -160,7 +242,7 @@ def install_builtins(env: Environment, host: Any) -> None:
         "log10": math.log10,
         "min": min,
         "max": max,
-        "round": round,
+        "round": lambda x, digits=0: round(float(x), int(digits)),
         "floor": math.floor,
         "ceiling": math.ceil,
         "mod": lambda a, b: float(a) % float(b),
@@ -174,6 +256,8 @@ def install_builtins(env: Environment, host: Any) -> None:
         "lexicon": _lexicon,
         "list": _list,
         "queue": _queue,
+        "pidloop": _pid_loop,
+        "pidLoop": _pid_loop,
         "hudtext": _hudtext,
         "exists": _exists,
         "copypath": _copypath,

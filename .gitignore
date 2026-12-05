@@ -1,5 +1,6 @@
 .DS_Store
 logs
+test.ks
 .superpowers/
 sim/.work/
 sim/.pytest_cache/

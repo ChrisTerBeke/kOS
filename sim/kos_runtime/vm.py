@@ -544,6 +544,13 @@ class VirtualMachine:
                 if str(k).lower() == key:
                     return self._coerce_value(v, key)
 
+        # Host APIs sometimes return raw Python lists (e.g. modulesNamed).
+        if isinstance(base, list):
+            if key == "length":
+                return len(base)
+            if key == "contains":
+                return lambda value: any(kos_equal(v, value) for v in base)
+
         # object attribute sounding (case-insensitive, camel/snake)
         if base is not None:
             attr = self._find_attr(base, name)

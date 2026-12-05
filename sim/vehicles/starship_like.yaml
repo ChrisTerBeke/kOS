@@ -1,0 +1,34 @@
+name: starship_like
+launch:
+  latitude_deg: -0.0972
+  longitude_deg: -74.5577
+  altitude_m: 71.0
+drag:
+  reference_area_m2: 40.0
+  cd: 0.8
+attitude:
+  max_rate_deg_s: 30.0
+  lag_gain: 4.0
+stages:
+  - name: ship
+    dry_mass_kg: 40000
+    fuel_mass_kg: 120000
+    engines:
+      - name: raptor_cluster
+        thrust_asl_n: 3500000
+        thrust_vac_n: 3800000
+        isp_asl: 330
+        isp_vac: 350
+    modules:
+      - type: LaunchClamp
+        name: clamp_a
+      - type: LaunchClamp
+        name: clamp_b
+      - type: ModuleRoboticServoHinge
+        name: flap_br
+      - type: ModuleRoboticServoHinge
+        name: flap_bl
+      - type: ModuleRoboticServoHinge
+        name: flap_tl
+      - type: ModuleRoboticServoHinge
+        name: flap_tr
