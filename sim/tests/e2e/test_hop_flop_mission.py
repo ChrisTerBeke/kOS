@@ -30,9 +30,11 @@ def test_hop_flop_tilts_for_belly_flop():
         quiet=True,
     )
     assert result.error is None, result.error
-    max_tip = result.snapshot.get("max_tip_from_up_deg", 0.0)
+    # Host tracks peak tip only while altitude > 1 km so pad/liftoff spikes
+    # cannot satisfy the belly-flop assertion (sparse 30s samples also miss it).
+    max_tip = result.snapshot.get("max_tip_above_1km_deg", 0.0)
     assert max_tip > 55, (
-        f"expected belly-flop tip > 55°, got {max_tip}; "
+        f"expected belly-flop tip > 55° above 1 km, got {max_tip}; "
         f"snapshot={result.snapshot}"
     )
 

@@ -359,6 +359,7 @@ class SimHost:
         self.invariant_log: list[str] = []
         self.quiet = quiet
         self._max_tip_from_up_deg = 0.0
+        self._max_tip_above_1km_deg = 0.0
 
     def print(self, *args: Any, **kwargs: Any) -> None:  # noqa: A003
         if not self.quiet:
@@ -414,6 +415,9 @@ class SimHost:
         tip = self.tip_from_up_deg
         if tip > self._max_tip_from_up_deg:
             self._max_tip_from_up_deg = tip
+        # Peak tip after the hop_flop Flop gate altitude (ignores pad spikes).
+        if self.physics.altitude > 1000.0 and tip > self._max_tip_above_1km_deg:
+            self._max_tip_above_1km_deg = tip
         violations = self.physics.consume_violations()
         if violations:
             self.invariant_log.extend(violations)
@@ -578,6 +582,7 @@ class SimHost:
             "throttle": self.physics.state.throttle,
             "tip_from_up_deg": tip,
             "max_tip_from_up_deg": self._max_tip_from_up_deg,
+            "max_tip_above_1km_deg": self._max_tip_above_1km_deg,
             "vehicle": self.vehicle.to_dict(),
             "invariants": list(self.invariant_log),
         }
