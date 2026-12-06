@@ -12,6 +12,7 @@ dependencies = [
   "lark>=1.1",
   "PyYAML>=6.0",
   "numpy>=1.26",
+  "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
@@ -19,6 +20,7 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 kos-sim = "harness.cli:main"
+kos-sim-report = "harness.report_missions:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

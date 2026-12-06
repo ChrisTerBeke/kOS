@@ -23,6 +23,16 @@ From the repository root:
 kos-sim f9_test --repo .
 ```
 
+## Trajectory plots (PR comments)
+
+```bash
+cd sim
+python -m harness.report_missions --repo .. --out plots
+```
+
+Writes PNGs for `hop`, `hop_flop`, and `f9_test`. On pull requests, CI publishes
+them to `ci-plots/pr-<n>` and posts a sticky comment with the graphs.
+
 ## Layout
 
 - `kos_runtime/` — KerboScript parser + VM

@@ -3,6 +3,7 @@ logs
 test.ks
 .superpowers/
 sim/.work/
+sim/plots/
 sim/.pytest_cache/
 sim/**/__pycache__/
 *.egg-info/
